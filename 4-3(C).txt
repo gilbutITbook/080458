@@ -1,0 +1,134 @@
+#include <stdio.h> 
+#include <stdlib.h>
+#include <string.h>
+#include <time.h>
+
+
+#define MAX_USERS 100
+#define MAX_PUNCHES 100
+
+
+typedef struct {
+    char type[20];
+    char time[30];
+} Punch;
+
+
+typedef struct {
+    char user_id[20];
+    char password[20];
+    Punch punches[MAX_PUNCHES];
+    int punch_count;
+} User;
+
+
+User users[MAX_USERS];
+int user_count = 0;
+
+
+void load_users() {
+    FILE *file = fopen("users.dat", "rb");
+    if (file != NULL) {
+        fread(&user_count, sizeof(int), 1, file);
+        fread(users, sizeof(User), user_count, file);
+        fclose(file);
+    }
+}
+
+
+void save_users() {
+    FILE *file = fopen("users.dat", "wb");
+    if (file != NULL) {
+        fwrite(&user_count, sizeof(int), 1, file);
+        fwrite(users, sizeof(User), user_count, file);
+        fclose(file);
+    }
+}
+
+
+User *authenticate() {
+    char user_id[20];
+    char password[20];
+    printf("사용자 ID를 입력해주세요: ");
+    scanf("%s", user_id);
+    printf("패스워드를 입력해 주세요 : ");
+    scanf("%s", password);
+
+
+    for (int i = 0; i < user_count; i++) {
+        if (strcmp(users[i].user_id, user_id) == 0 && strcmp(users[i].password, password) == 0) { 
+            printf("어서 오십시오, %s씨\n", user_id);
+            return &users[i];
+        }
+    }
+
+
+    printf("인증에 실패하였습니다.\n");
+    return NULL;
+}
+
+
+void punch_clock(User *user, const char *punch_type) {
+    time_t now = time(NULL);
+    struct tm *t = localtime(&now);
+    strftime(user->punches[user->punch_count].time, sizeof(user->punches[user->punch_count].time), "%Y-%m-%d %H:%M:%S", t); 
+    strcpy(user->punches[user->punch_count].type, punch_type);
+    user->punch_count++;
+    printf("%s타각: %s\n", punch_type, user->punches[user->punch_count - 1].time);
+    save_users();
+}
+
+
+void display_times(User *user) {
+    if (user->punch_count == 0) {
+        printf("타각 데이터가 없습니다.\n");
+        return;
+    }
+    for (int i = 0; i < user->punch_count; i++) {
+        printf("%s - %s\n", user->punches[i].type, user->punches[i].time);
+    }
+}
+
+
+int main() {
+    load_users();
+    User *user = authenticate();
+    if (user == NULL) {
+        return 1;
+    }
+
+
+    while (1) {
+        int choice;
+        printf("\n1. 출근 타각\n2. 퇴근 타각\n3. 휴식 시작 타각\n4. 휴식 끝 타각\n5. 근무 시간 표시\n6. 종료\n"); 
+        printf("선택지를 입력해 주세요: ");
+        scanf("%d", &choice);
+
+
+        switch (choice) {
+            case 1:
+                punch_clock(user, "출근");
+                break;
+            case 2:
+                punch_clock(user, "퇴근");
+                break;
+            case 3:
+                punch_clock(user, "휴식 시작");
+                break;
+            case 4:
+                punch_clock(user, "휴식 끝");
+                break;
+            case 5:
+                display_times(user);
+                break;
+            case 6:
+                return 0;
+            default:
+                printf("잘못된 선택입니다.\n");
+                break;
+        }
+    }
+
+
+    return 0;
+} 
